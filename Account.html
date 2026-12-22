@@ -18,7 +18,7 @@
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stat { background: #0b1220; border-radius: 10px; padding: 10px; text-align: center; }
   .stat .label { font-size: 12px; color: var(--muted); }
-  .stat .val { font-size: 16px; font-weight: bold; margin-top: 4px; }
+  .stat .val { font-size: 15px; font-weight: bold; margin-top: 4px; }
   .green { color: var(--green); } .red { color: var(--red); } .amber { color: var(--amber); } .blue { color: var(--blue); }
   textarea, input, select {
     width: 100%; background: #0b1220; color: var(--text); border: 1px solid var(--border);
@@ -30,7 +30,6 @@
   }
   button.secondary { background: #334155; }
   button.green-btn { background: var(--green); color: #052e16; }
-  button.amber-btn { background: var(--amber); color: #451a03; }
   button.small { padding: 6px 8px; font-size: 12px; margin-top: 0; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row > * { flex: 1; }
@@ -42,15 +41,16 @@
   .tx-item:first-child { border-top: none; }
   .tx-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .tx-desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .bank-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+  .bank-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px; gap: 6px; }
   .bank-row:last-child { border-bottom: none; }
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .tabs button { margin-top: 0; flex: 1; background: #1e293b; border: 1px solid var(--border); }
+  .tabs button { margin-top: 0; flex: 1; background: #1e293b; border: 1px solid var(--border); padding: 8px 4px; font-size: 12px; }
   .tabs button.active { background: var(--blue); }
   .hidden { display: none; }
   .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
   .footer-bar { position: fixed; bottom: 0; right: 0; left: 0; background: #0b1220; border-top: 1px solid var(--border); padding: 8px; display: flex; gap: 8px; }
   .footer-bar button { margin: 0; flex: 1; }
+  .detected-box { background: #0b1220; border: 1px dashed var(--amber); border-radius: 10px; padding: 8px; margin-top: 8px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -68,7 +68,7 @@
 <!-- DASHBOARD -->
 <div id="view-dash">
   <div class="card">
-    <h3>📊 صورت مالی کلی (لحظه‌ای)</h3>
+    <h3>📊 صورت مالی کلی (تومان)</h3>
     <div class="grid">
       <div class="stat"><div class="label">کل دریافت بانک‌ها</div><div id="totIn" class="val green">۰</div></div>
       <div class="stat"><div class="label">کل پرداخت بانک‌ها</div><div id="totOut" class="val red">۰</div></div>
@@ -88,7 +88,7 @@
 <div id="view-add" class="hidden">
   <div class="card">
     <h3>📩 افزودن از متن پیامک</h3>
-    <div class="hint">متن پیامک بانکی را کپی کنید، سپس دکمه زیر را بزنید یا متن را در کادر بچسبانید (Paste).</div>
+    <div class="hint">متن پیامک بانکی (ریال یا تومان) را کپی کنید، سپس دکمه زیر را بزنید یا متن را در کادر بچسبانید.</div>
     <button class="green-btn" onclick="pasteFromClipboard()">📋 خواندن از حافظه موقت (کپی)</button>
     <textarea id="smsInput" rows="4" placeholder="متن پیامک را اینجا بچسبانید..."></textarea>
     <button onclick="analyzeSms()">🔍 تحلیل پیامک</button>
@@ -96,6 +96,8 @@
 
   <div id="confirmCard" class="card hidden">
     <h3>✏️ تأیید و ثبت تراکنش</h3>
+    <div id="detectedBox" class="detected-box"></div>
+
     <label>حساب / کارت:</label>
     <select id="fAccount"></select>
 
@@ -107,7 +109,7 @@
       <option value="credit_pay">پرداخت / تسویه کارت اعتباری</option>
     </select>
 
-    <label>مبلغ (تومان):</label>
+    <label>مبلغ نهایی به تومان (قابل ویرایش):</label>
     <input id="fAmount" type="number" inputmode="numeric" placeholder="مبلغ به تومان">
 
     <label>📝 توضیح این هزینه/دریافت چیست؟ (الزامی برای ثبت کامل):</label>
@@ -123,7 +125,7 @@
 <!-- LIST -->
 <div id="view-list" class="hidden">
   <div class="card">
-    <h3>📜 لیست تراکنش‌ها</h3>
+    <h3>📜 لیست تراکنش‌ها (تومان)</h3>
     <div class="row">
       <select id="filterAccount" onchange="renderList()"><option value="all">همه حساب‌ها</option></select>
       <select id="filterDesc" onchange="renderList()">
@@ -138,8 +140,17 @@
 <!-- SETTINGS -->
 <div id="view-settings" class="hidden">
   <div class="card">
+    <h3>⚙️ واحد پیش‌فرض پیامک‌های بدون واحد</h3>
+    <div class="hint">بعضی پیامک‌ها کلمه ریال یا تومان ندارند. واحد پیش‌فرض را انتخاب کنید:</div>
+    <select id="defaultUnit">
+      <option value="rial">ریال (تقسیم بر ۱۰ شود)</option>
+      <option value="toman">تومان (بدون تغییر)</option>
+    </select>
+  </div>
+
+  <div class="card">
     <h3>⚙️ تنظیمات بانک‌ها و کلیدواژه‌ها</h3>
-    <div class="hint">نام ۳ بانک و کارت اعتباری خود را بنویسید و کلیدواژه‌های موجود در پیامک هرکدام را با کاما (,) جدا کنید (مثلاً نام بانک یا ۴ رقم آخر کارت).</div>
+    <div class="hint">نام ۳ بانک و کارت اعتباری و کلیدواژه‌های تشخیص را با کاما (,) جدا کنید.</div>
     <div id="settingsAccounts"></div>
     <button class="green-btn" onclick="saveSettings()">💾 ذخیره تنظیمات</button>
   </div>
@@ -151,7 +162,7 @@
       <button class="secondary" onclick="document.getElementById('importFile').click()">⬆️ ورود JSON</button>
     </div>
     <input id="importFile" type="file" accept=".json" class="hidden" onchange="importData(event)">
-    <button class="red" style="background:#7f1d1d; margin-top:10px;" onclick="clearAll()">🗑️ پاک کردن همه داده‌ها</button>
+    <button style="background:#7f1d1d; margin-top:10px;" onclick="clearAll()">🗑️ پاک کردن همه داده‌ها</button>
   </div>
 </div>
 
@@ -160,7 +171,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'local_finance_app_v1';
+const STORAGE_KEY = 'local_finance_app_v2';
 
 const DEFAULT_ACCOUNTS = [
   { id: 'bank1', name: 'بانک ۱', type: 'bank', keywords: ['ملت', 'mellat', 'بانک ملت'] },
@@ -171,15 +182,20 @@ const DEFAULT_ACCOUNTS = [
 
 let state = {
   accounts: JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)),
-  transactions: []
+  transactions: [],
+  defaultUnit: 'rial'
 };
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('local_finance_app_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.accounts && parsed.transactions) state = parsed;
+      if (parsed.accounts && parsed.transactions) {
+        state.accounts = parsed.accounts;
+        state.transactions = parsed.transactions;
+        if (parsed.defaultUnit) state.defaultUnit = parsed.defaultUnit;
+      }
     }
   } catch (e) { console.error(e); }
   renderAll();
@@ -193,10 +209,19 @@ function faNum(n) {
   return Number(n || 0).toLocaleString('fa-IR');
 }
 
-function normalizeDigits(str) {
+// نرمال‌سازی کامل اعداد و حروف عربی/فارسی
+function normalizeText(str) {
   return (str || '')
     .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/٫/g, '.')
+    .replace(/ريال/gi, 'ریال')
+    .replace(/ریال/gi, 'ریال')
+    .replace(/تومان/gi, 'تومان')
+    .replace(/\birr\b/gi, 'ریال')
+    .replace(/\birt\b/gi, 'تومان');
 }
 
 function switchTab(tab) {
@@ -229,59 +254,94 @@ function analyzeSms() {
   const raw = document.getElementById('smsInput').value.trim();
   if (!raw) { alert('لطفاً ابتدا متن پیامک را وارد یا Paste کنید.'); return; }
 
-  const norm = normalizeDigits(raw);
+  const norm = normalizeText(raw);
 
-  // 1. Detect account
+  // 1. تشخیص حساب / کارت
   let matchedAccount = state.accounts[0];
   let bestScore = -1;
   state.accounts.forEach(acc => {
     let score = 0;
     acc.keywords.forEach(k => {
-      if (k && norm.toLowerCase().includes(k.toLowerCase())) score += 2;
+      if (k && norm.toLowerCase().includes(normalizeText(k).toLowerCase())) score += 2;
     });
     if (acc.type === 'credit' && /اعتباری|credit|بدهکار/.test(norm)) score += 1;
     if (score > bestScore) { bestScore = score; matchedAccount = acc; }
   });
 
-  // 2. Extract amount
-  let amount = 0;
-  let isRial = false;
+  // 2. حذف بخش مانده/موجودی/بالانس تا عدد موجودی با مبلغ تراکنش قاطی نشود
+  const withoutBalance = norm
+    .replace(/(?:مانده|موجودی|بالانس)[^.\n]*/g, ' ');
 
-  // Prefer number adjacent to ریال/تومان, excluding مانده
-  const cleanForBalance = norm.replace(/مانده[^.\n]*/g, ' ');
-  const currencyMatches = [...cleanForBalance.matchAll(/([\d,]+(?:\.\d+)?)\s*(ریال|تومان)/g)];
-  if (currencyMatches.length > 0) {
-    // pick first or largest near مبلغ
-    const m = currencyMatches.find(x => norm.indexOf(x[0]) >= 0);
-    amount = parseFloat(m[1].replace(/,/g, ''));
-    isRial = m[2] === 'ریال';
-  } else {
-    const amtMatch = cleanForBalance.match(/(?:مبلغ|برداشت|واریز|پرداخت|خرید|کسر)\s*:?\s*([\d,]+)/);
-    if (amtMatch) amount = parseFloat(amtMatch[1].replace(/,/g, ''));
+  // 3. استخراج مبلغ اصلی
+  let rawAmount = 0;
+  let unit = null; // 'rial' | 'toman' | null
+
+  // اول: عددی که بلافاصله کنار کلمه مبلغ/برداشت/واریز/پرداخت/خرید آمده
+  const labelRegex = /(?:مبلغ|برداشت|واریز|پرداخت|خرید|کسر|انتقال|تراکنش)\s*:?\s*([\d,]+(?:\.\d+)?)\s*(ریال|تومان)?/;
+  const labelMatch = withoutBalance.match(labelRegex);
+
+  if (labelMatch) {
+    rawAmount = parseFloat(labelMatch[1].replace(/,/g, ''));
+    if (labelMatch[2] === 'ریال') unit = 'rial';
+    else if (labelMatch[2] === 'تومان') unit = 'toman';
+    else {
+      // شاید واحد کمی جلوتر آمده باشد
+      const idx = withoutBalance.indexOf(labelMatch[0]);
+      const nearby = withoutBalance.slice(idx, idx + labelMatch[0].length + 15);
+      if (/ریال/.test(nearby)) unit = 'rial';
+      else if (/تومان/.test(nearby)) unit = 'toman';
+    }
   }
 
-  if (isRial) amount = Math.round(amount / 10); // convert to Toman
+  // اگر با کلمه کلیدی پیدا نشد، هر عددی که کنار ریال/تومان است
+  if (!rawAmount) {
+    const currencyMatches = [...withoutBalance.matchAll(/([\d,]+(?:\.\d+)?)\s*(ریال|تومان)/g)];
+    if (currencyMatches.length > 0) {
+      const m = currencyMatches[0];
+      rawAmount = parseFloat(m[1].replace(/,/g, ''));
+      unit = m[2] === 'ریال' ? 'rial' : 'toman';
+    } else {
+      // عدد خالی بدون کلمه واحد
+      const anyNum = withoutBalance.match(/([\d,]+(?:\.\d+)?)/);
+      if (anyNum) rawAmount = parseFloat(anyNum[1].replace(/,/g, ''));
+    }
+  }
 
-  // 3. Detect type
+  // اگر واحد مشخص نشد از تنظیمات پیش‌فرض استفاده کن
+  const effectiveUnit = unit || state.defaultUnit || 'rial';
+  let amountToman = rawAmount;
+  if (effectiveUnit === 'rial') {
+    amountToman = Math.round(rawAmount / 10);
+  }
+
+  // 4. تشخیص نوع تراکنش
   let type = matchedAccount.type === 'credit' ? 'credit_out' : 'out';
   if (matchedAccount.type === 'credit') {
-    if (/تسویه|پرداخت|واریز|افزایش/.test(norm)) type = 'credit_pay';
+    if (/تسویه|پرداخت|واریز|افزایش/.test(withoutBalance)) type = 'credit_pay';
     else type = 'credit_out';
   } else {
-    if (/واریز|افزایش موجودی|بستانکار|دریافت|به حساب شما/.test(norm)) type = 'in';
+    if (/واریز|افزایش موجودی|بستانکار|دریافت|به حساب شما/.test(withoutBalance)) type = 'in';
     else type = 'out';
   }
 
-  currentParsed = { raw, accountId: matchedAccount.id, type, amount };
+  currentParsed = { raw, accountId: matchedAccount.id, type, amountToman, rawAmount, effectiveUnit };
 
-  // Fill confirm form
+  // 5. پر کردن فرم تأیید
   const accSel = document.getElementById('fAccount');
   accSel.innerHTML = state.accounts.map(a => `<option value="${a.id}">${a.name} (${a.type === 'credit' ? 'اعتباری' : 'بانک'})</option>`).join('');
   accSel.value = matchedAccount.id;
   document.getElementById('fType').value = type;
-  document.getElementById('fAmount').value = amount || '';
-  document.getElementById('fDesc').value = '';
+  document.getElementById('fAmount').value = amountToman || '';
+
+  // نمایش اطلاعات تشخیص‌داده‌شده
+  const unitLabel = effectiveUnit === 'rial' ? 'ریال' : 'تومان';
+  document.getElementById('detectedBox').innerHTML =
+    `🔎 مبلغ تشخیص‌داده‌شده از پیامک: <strong>${faNum(rawAmount)} ${unitLabel}</strong>` +
+    (effectiveUnit === 'rial' ? `<br>معادل تومان (تقسیم بر ۱۰): <strong class="green">${faNum(amountToman)} تومان</strong>` : `<br>واحد پیامک تومان است.`) +
+    `<br>حساب تشخیص‌داده‌شده: <strong>${matchedAccount.name}</strong>`;
+
   document.getElementById('confirmCard').classList.remove('hidden');
+  document.getElementById('fDesc').value = '';
   document.getElementById('fDesc').focus();
 }
 
@@ -301,7 +361,9 @@ function saveTransaction() {
     id: Date.now().toString(),
     accountId,
     type,
-    amount,
+    amount, // همیشه به تومان ذخیره می‌شود
+    rawAmount: currentParsed ? currentParsed.rawAmount : amount,
+    rawUnit: currentParsed ? currentParsed.effectiveUnit : 'toman',
     desc,
     raw: currentParsed ? currentParsed.raw : '',
     date: new Date().toISOString()
@@ -313,9 +375,9 @@ function saveTransaction() {
   hideConfirm();
 
   if (!desc) {
-    alert('تراکنش ثبت شد، اما بدون توضیح است. می‌توانید بعداً از بخش تراکنش‌ها توضیح آن را وارد کنید.');
+    alert('تراکنش ثبت شد، اما بدون توضیح است. بعداً از بخش تراکنش‌ها می‌توانید توضیح آن را وارد کنید.');
   } else {
-    alert('✅ تراکنش با موفقیت ثبت شد.');
+    alert('✅ تراکنش ثبت شد.');
   }
 
   renderAll();
@@ -353,7 +415,7 @@ function renderDash() {
       const net = p.creditOut - p.creditPay;
       return `<div class="bank-row">
         <strong>💳 ${acc.name}</strong>
-        <span class="amber">برداشت: ${faNum(p.creditOut)} ت | تسویه: ${faNum(p.creditPay)} ت | خالص بدهی: ${faNum(net)} ت</span>
+        <span class="amber">برداشت: ${faNum(p.creditOut)} ت | تسویه: ${faNum(p.creditPay)} ت | بدهی: ${faNum(net)} ت</span>
       </div>`;
     } else {
       const net = p.in - p.out;
@@ -369,14 +431,13 @@ function renderList() {
   const accFilter = document.getElementById('filterAccount');
   const descFilter = document.getElementById('filterDesc').value;
 
-  if (accFilter.options.length <= 1) {
-    accFilter.innerHTML = '<option value="all">همه حساب‌ها</option>' +
-      state.accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
-  }
+  const prevVal = accFilter.value || 'all';
+  accFilter.innerHTML = '<option value="all">همه حساب‌ها</option>' +
+    state.accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  accFilter.value = prevVal;
 
-  const accVal = accFilter.value;
   let list = state.transactions.slice();
-  if (accVal !== 'all') list = list.filter(t => t.accountId === accVal);
+  if (accFilter.value !== 'all') list = list.filter(t => t.accountId === accFilter.value);
   if (descFilter === 'missing') list = list.filter(t => !t.desc || !t.desc.trim());
 
   const accMap = Object.fromEntries(state.accounts.map(a => [a.id, a.name]));
@@ -395,9 +456,12 @@ function renderList() {
   document.getElementById('txList').innerHTML = list.map(tx => {
     const d = new Date(tx.date);
     const dateStr = d.toLocaleDateString('fa-IR') + ' ' + d.toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+    const rawNote = tx.rawAmount && tx.rawUnit
+      ? ` <span class="hint">(پیامک: ${faNum(tx.rawAmount)} ${tx.rawUnit === 'rial' ? 'ریال' : 'تومان'})</span>`
+      : '';
     return `<div class="tx-item">
       <div class="tx-top">
-        <div>${typeLabel[tx.type] || ''} <strong>${faNum(tx.amount)} ت</strong></div>
+        <div>${typeLabel[tx.type] || ''} <strong>${faNum(tx.amount)} ت</strong>${rawNote}</div>
         <div style="font-size:12px; color:var(--muted)">${dateStr}</div>
       </div>
       <div class="tx-desc">🏦 ${accMap[tx.accountId] || 'نامشخص'} — ${tx.desc ? '📝 ' + tx.desc : '<span class="amber">⚠️ بدون توضیح</span>'}</div>
@@ -428,6 +492,7 @@ function deleteTx(id) {
 }
 
 function renderSettings() {
+  document.getElementById('defaultUnit').value = state.defaultUnit || 'rial';
   document.getElementById('settingsAccounts').innerHTML = state.accounts.map((acc, idx) => `
     <div style="border:1px solid var(--border); border-radius:10px; padding:10px; margin-top:10px;">
       <label>نام حساب ${idx + 1} (${acc.type === 'credit' ? 'کارت اعتباری' : 'بانک'}):</label>
@@ -439,6 +504,7 @@ function renderSettings() {
 }
 
 function saveSettings() {
+  state.defaultUnit = document.getElementById('defaultUnit').value;
   saveState();
   renderAll();
   alert('✅ تنظیمات ذخیره شد.');
@@ -462,7 +528,9 @@ function importData(e) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (parsed.accounts && parsed.transactions) {
-        state = parsed;
+        state.accounts = parsed.accounts;
+        state.transactions = parsed.transactions;
+        if (parsed.defaultUnit) state.defaultUnit = parsed.defaultUnit;
         saveState();
         renderAll();
         alert('✅ داده‌ها با موفقیت وارد شد.');
@@ -475,7 +543,7 @@ function importData(e) {
 function clearAll() {
   if (!confirm('همه تراکنش‌ها و تنظیمات پاک شود؟')) return;
   localStorage.removeItem(STORAGE_KEY);
-  state = { accounts: JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)), transactions: [] };
+  state = { accounts: JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)), transactions: [], defaultUnit: 'rial' };
   renderAll();
 }
 
